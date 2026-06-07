@@ -1,0 +1,14 @@
+{
+  "name": "gologin-profiles-warmup",
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "start":     "node src/warmup.js",
+    "dashboard": "node dashboard/server.js"
+  },
+  "dependencies": {
+    "dotenv":         "^16.0.0",
+    "express":        "^4.18.0",
+    "puppeteer-core": "^21.0.0"
+  }
+}

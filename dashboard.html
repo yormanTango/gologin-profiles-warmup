@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Warmup Agent · Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Epilogue:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#08090d;--surface:#0f1117;--surface2:#161820;--border:#1e2030;--border2:#272a3d;
+  --text:#dde1f0;--text2:#7b80a0;--text3:#3d4060;
+  --yellow:#f0d060;--green:#50e8a0;--blue:#50b8f0;--red:#f06070;--orange:#f08040;
+  --r:3px;--mono:'Space Mono',monospace;--head:'Epilogue',sans-serif;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px;line-height:1.6}
+button{cursor:pointer;font-family:inherit;font-size:inherit}
+input{font-family:inherit;font-size:inherit}
+.shell{display:grid;grid-template-rows:auto auto auto 1fr;height:100vh;overflow:hidden}
+
+/* Header */
+header{display:flex;align-items:center;justify-content:space-between;padding:0 28px;height:56px;
+  border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:10}
+header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--yellow),transparent);opacity:.25}
+.wordmark{font-family:var(--head);font-weight:900;font-size:17px;letter-spacing:.08em;color:var(--yellow)}
+.wordmark span{color:var(--text3);font-weight:400;font-size:12px;letter-spacing:.05em;margin-left:10px}
+.hdr-right{display:flex;align-items:center;gap:14px}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:blink 1.4s infinite;display:none}
+.live-dot.on{display:block}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+#conn-status{font-size:10px;letter-spacing:.08em;color:var(--red)}
+#conn-status.ok{color:var(--green)}
+#conn-retry{font-size:10px;color:var(--yellow);background:none;border:none;text-decoration:underline;display:none}
+
+/* Stats bar */
+.stats-bar{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--border);background:var(--surface)}
+.stat{padding:14px 20px;border-right:1px solid var(--border);border-left:2px solid transparent;transition:background .15s}
+.stat:last-child{border-right:none}
+.stat:hover{background:var(--surface2)}
+.stat-n{font-family:var(--head);font-weight:900;font-size:26px;line-height:1;margin-bottom:3px}
+.stat-l{font-size:10px;color:var(--text3);letter-spacing:.12em;text-transform:uppercase}
+.s-likes .stat-n{color:var(--red)}    .s-likes{border-left-color:var(--red)}
+.s-follows .stat-n{color:var(--green)}.s-follows{border-left-color:var(--green)}
+.s-comments .stat-n{color:var(--blue)}.s-comments{border-left-color:var(--blue)}
+.s-scrolls .stat-n{color:var(--text2)}.s-scrolls{border-left-color:var(--text2)}
+.s-blocks .stat-n{color:var(--orange)}.s-blocks{border-left-color:var(--orange)}
+
+/* Tabs */
+.tabs{display:flex;align-items:stretch;gap:0;border-bottom:1px solid var(--border);background:var(--surface);padding:0 28px}
+.tab{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);background:none;
+  border:none;border-bottom:2px solid transparent;padding:13px 18px;transition:color .15s,border-color .15s}
+.tab:hover{color:var(--text2)}
+.tab.active{color:var(--yellow);border-bottom-color:var(--yellow)}
+.tab-badge{display:inline-block;margin-left:6px;background:var(--orange);color:#08090d;
+  font-size:9px;padding:1px 5px;border-radius:10px;vertical-align:middle;font-weight:700}
+
+/* Main */
+main{overflow:hidden;display:grid;grid-template-rows:1fr}
+.pane{display:none;height:100%;overflow-y:auto;padding:28px}
+.pane.active{display:block}
+
+/* Profiles */
+.pane-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.pane-title{font-family:var(--head);font-weight:700;font-size:16px;color:var(--text)}
+.profiles-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+
+.profile-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  padding:16px 18px;transition:border-color .15s,background .15s;position:relative;overflow:hidden;
+  animation:fadeIn .2s ease both}
+.profile-card::before{content:'';position:absolute;top:0;left:0;bottom:0;width:2px;background:var(--green);opacity:.6}
+.profile-card:hover{border-color:var(--border2);background:var(--surface2)}
+.pc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.pc-id{font-size:10px;color:var(--text3);letter-spacing:.04em}
+.pc-age{font-size:10px;background:rgba(240,208,96,.1);color:var(--yellow);padding:2px 7px;border-radius:2px;white-space:nowrap}
+.pc-name{font-family:var(--head);font-weight:700;font-size:14px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-phase{font-size:11px;color:var(--green);margin-bottom:14px}
+
+/* Phase progress bar */
+.pc-progress{height:3px;background:var(--border);border-radius:2px;margin-bottom:14px;overflow:hidden}
+.pc-progress-fill{height:100%;background:var(--green);border-radius:2px;transition:width .3s}
+
+.pc-footer{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border);padding-top:10px}
+.pc-date{font-size:10px;color:var(--text3)}
+.pc-actions{display:flex;gap:6px}
+.confirm-row{display:flex;align-items:center;gap:7px}
+.confirm-label{font-size:10px;color:var(--red)}
+
+/* Running account indicator */
+.running-badge{font-size:10px;background:rgba(80,232,160,.12);color:var(--green);
+  border:1px solid rgba(80,232,160,.3);padding:2px 8px;border-radius:2px;
+  display:none;animation:blink 1s infinite}
+.running-badge.on{display:inline}
+
+/* Empty state */
+.empty{text-align:center;padding:80px 20px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.empty-icon{font-size:40px;opacity:.3}
+.empty-title{font-family:var(--head);font-weight:700;font-size:18px;color:var(--text2)}
+.empty-sub{font-size:12px;color:var(--text3);max-width:320px;line-height:1.7}
+
+/* Activity */
+.feed-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.feed-header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;
+  border-bottom:1px solid var(--border);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.12em}
+.feed-body{max-height:calc(100vh - 280px);overflow-y:auto}
+.feed-empty{padding:60px;text-align:center;color:var(--text3);font-size:12px}
+.feed-row{display:grid;grid-template-columns:28px 150px 110px 1fr auto;align-items:center;gap:10px;
+  padding:8px 16px;border-bottom:1px solid rgba(30,32,48,.7);transition:background .1s;font-size:12px;
+  animation:fadeIn .15s ease both}
+.feed-row:last-child{border-bottom:none}
+.feed-row:hover{background:var(--surface2)}
+.fi{text-align:center;font-size:14px}
+.fa{color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ft{font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.fd{color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fd.warn{color:var(--orange)}
+.fts{color:var(--text3);font-size:10px;white-space:nowrap}
+
+/* Security */
+.sec-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:800px){.sec-grid{grid-template-columns:1fr}}
+.sec-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.sec-card-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.sec-card-title{font-family:var(--head);font-weight:700;font-size:13px}
+.sec-badge-count{font-size:10px;background:rgba(240,128,64,.15);color:var(--orange);padding:2px 8px;border-radius:3px}
+.sec-empty{padding:28px 18px;font-size:12px;color:var(--green)}
+.sec-list{max-height:340px;overflow-y:auto}
+.sec-item{padding:12px 18px;border-bottom:1px solid var(--border);border-left:2px solid var(--orange)}
+.sec-item:last-child{border-bottom:none}
+.sec-item-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
+.sec-action{font-size:10px;color:var(--orange);text-transform:uppercase;letter-spacing:.08em}
+.sec-ts{font-size:10px;color:var(--text3)}
+.sec-reason{font-size:11px;color:var(--text2);margin-bottom:2px}
+.sec-account{font-size:10px;color:var(--text3)}
+.rules-body{padding:16px 18px}
+.rules-grid{display:grid;gap:8px}
+.rule{display:flex;gap:9px;font-size:12px;color:var(--text2);align-items:flex-start}
+.rule-tick{color:var(--green);flex-shrink:0;margin-top:1px}
+
+/* Setup */
+.setup-wrap{max-width:720px;margin:0 auto}
+.setup-step{display:flex;gap:20px;padding:24px 0;border-bottom:1px solid var(--border)}
+.setup-step:last-child{border-bottom:none}
+.step-num{font-family:var(--head);font-weight:900;font-size:32px;color:var(--yellow);opacity:.25;flex-shrink:0;width:44px;line-height:1}
+.step-body{flex:1}
+.step-title{font-family:var(--head);font-weight:700;font-size:15px;margin-bottom:8px}
+.step-desc{font-size:12px;color:var(--text2);line-height:1.9;margin-bottom:12px}
+.step-desc code{background:var(--surface2);border:1px solid var(--border2);color:var(--yellow);padding:1px 7px;border-radius:2px}
+.code-block{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);
+  padding:14px 16px;font-size:12px;color:var(--text2);line-height:1.8;white-space:pre-wrap;
+  word-break:break-all;margin-bottom:10px;position:relative}
+.copy-btn-inline{position:absolute;top:8px;right:8px;font-size:10px;padding:3px 10px}
+.secret-table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:12px}
+.secret-table th{text-align:left;padding:8px 12px;background:var(--surface2);color:var(--text3);
+  font-size:10px;letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--border)}
+.secret-table td{padding:9px 12px;border:1px solid var(--border);color:var(--text2);vertical-align:top}
+.secret-table td:first-child{font-family:var(--mono);color:var(--yellow);white-space:nowrap}
+.secret-table td:last-child{color:var(--text3);font-size:11px}
+.required-tag{font-size:9px;background:rgba(240,96,112,.15);color:var(--red);padding:1px 5px;border-radius:2px;margin-left:5px}
+.optional-tag{font-size:9px;background:rgba(80,232,160,.1);color:var(--green);padding:1px 5px;border-radius:2px;margin-left:5px}
+.export-box{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.export-box-title{font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px}
+#export-json{width:100%;min-height:80px;background:transparent;border:none;color:var(--yellow);
+  font-family:var(--mono);font-size:11px;resize:none;outline:none;line-height:1.6}
+
+/* Auth overlay */
+.auth-overlay{position:fixed;inset:0;background:rgba(0,0,0,.9);display:flex;align-items:center;
+  justify-content:center;z-index:200;backdrop-filter:blur(6px)}
+.auth-box{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r);
+  padding:36px;width:100%;max-width:420px;text-align:center}
+.auth-title{font-family:var(--head);font-weight:900;font-size:22px;margin-bottom:8px;color:var(--yellow)}
+.auth-sub{font-size:12px;color:var(--text2);margin-bottom:24px;line-height:1.8}
+.auth-sub code{background:var(--surface2);border:1px solid var(--border2);color:var(--yellow);
+  padding:1px 6px;border-radius:2px;font-size:11px}
+.auth-input{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);
+  color:var(--text);padding:12px 14px;outline:none;font-family:var(--mono);font-size:13px;
+  margin-bottom:12px;transition:border-color .15s;text-align:center;letter-spacing:.1em}
+.auth-input:focus{border-color:var(--yellow)}
+.auth-error{font-size:11px;color:var(--red);margin-bottom:12px;display:none}
+.auth-error.show{display:block}
+.auth-hint{font-size:10px;color:var(--text3);margin-top:14px;line-height:1.7}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;
+  justify-content:center;z-index:100;backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .18s}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r);padding:32px;
+  width:100%;max-width:460px;transform:translateY(10px);transition:transform .18s}
+.modal-overlay.open .modal{transform:translateY(0)}
+.modal-title{font-family:var(--head);font-weight:900;font-size:20px;margin-bottom:24px}
+.form-group{display:flex;flex-direction:column;gap:5px;margin-bottom:16px}
+.form-label{font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase}
+.form-input{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);
+  color:var(--text);padding:10px 12px;outline:none;transition:border-color .15s}
+.form-input:focus{border-color:var(--yellow)}
+.form-input::placeholder{color:var(--text3)}
+.form-input[readonly]{opacity:.6;cursor:default}
+.form-error{font-size:11px;color:var(--red);background:rgba(240,96,112,.08);border:1px solid rgba(240,96,112,.25);
+  border-radius:var(--r);padding:8px 12px;margin-top:4px;display:none}
+.form-error.show{display:block}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}
+
+/* Buttons */
+.btn{border-radius:var(--r);padding:9px 18px;font-size:11px;letter-spacing:.06em;border:none;transition:opacity .15s}
+.btn-yellow{background:var(--yellow);color:#08090d;font-weight:700}
+.btn-yellow:hover{opacity:.85}
+.btn-yellow:disabled{opacity:.35;cursor:not-allowed}
+.btn-ghost{background:none;color:var(--text2);border:1px solid var(--border2)}
+.btn-ghost:hover{border-color:var(--text2);color:var(--text)}
+.btn-sm{padding:4px 10px;font-size:10px}
+.btn-red{background:rgba(240,96,112,.12);color:var(--red);border:1px solid rgba(240,96,112,.3)}
+.btn-copy{background:var(--surface2);color:var(--text2);border:1px solid var(--border2)}
+.btn-copy:hover{color:var(--yellow);border-color:var(--yellow)}
+.btn-copy.copied{color:var(--green);border-color:var(--green)}
+.btn-blue{background:rgba(80,184,240,.12);color:var(--blue);border:1px solid rgba(80,184,240,.3)}
+
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+
+<!-- Auth overlay — shown when token not yet entered -->
+<div class="auth-overlay" id="auth-overlay">
+  <div class="auth-box">
+    <div class="auth-title">🔐 Dashboard</div>
+    <div class="auth-sub">
+      Enter the dashboard token shown when you ran<br>
+      <code>node dashboard/server.js</code><br><br>
+      The token is also saved in <code>.dashboard-token</code> in the repo root.
+    </div>
+    <input class="auth-input" id="auth-input" type="password" placeholder="paste token here" autocomplete="off">
+    <div class="auth-error" id="auth-error">Incorrect token — check .dashboard-token in the repo</div>
+    <button class="btn btn-yellow" style="width:100%" onclick="submitAuth()">Unlock</button>
+    <div class="auth-hint">
+      Token is stored only in this browser session.<br>
+      It never leaves your machine.
+    </div>
+  </div>
+</div>
+
+<div class="shell">
+  <header>
+    <div class="wordmark">WARMUP <span>Agent Dashboard</span></div>
+    <div class="hdr-right">
+      <div class="live-dot" id="live-dot"></div>
+      <div id="conn-status">⬤ connecting…</div>
+      <button id="conn-retry" onclick="retryConnection()">↺ retry</button>
+    </div>
+  </header>
+
+  <div class="stats-bar">
+    <div class="stat s-likes">   <div class="stat-n" id="s-likes">—</div>   <div class="stat-l">Likes</div></div>
+    <div class="stat s-follows"> <div class="stat-n" id="s-follows">—</div> <div class="stat-l">Follows</div></div>
+    <div class="stat s-comments"><div class="stat-n" id="s-comments">—</div><div class="stat-l">Comments</div></div>
+    <div class="stat s-scrolls"> <div class="stat-n" id="s-scrolls">—</div> <div class="stat-l">Scrolls</div></div>
+    <div class="stat s-blocks">  <div class="stat-n" id="s-blocks">—</div>  <div class="stat-l">Blocked</div></div>
+  </div>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="profiles">Profiles</button>
+    <button class="tab" data-tab="activity">Activity Feed</button>
+    <button class="tab" data-tab="security">Security <span class="tab-badge" id="block-badge" style="display:none">0</span></button>
+    <button class="tab" data-tab="setup">⚡ Setup Guide</button>
+  </nav>
+
+  <main>
+    <!-- Profiles -->
+    <div class="pane active" id="pane-profiles">
+      <div class="pane-toolbar">
+        <div class="pane-title" id="profile-count">0 Profiles</div>
+        <button class="btn btn-yellow" onclick="openAddModal()">+ Add Profile</button>
+      </div>
+      <div class="profiles-grid" id="profiles-grid">
+        <div class="empty" id="profiles-empty">
+          <div class="empty-icon">◎</div>
+          <div class="empty-title">No profiles yet</div>
+          <div class="empty-sub">Add a GoLogin profile ID to start warming up Twitter accounts</div>
+          <button class="btn btn-yellow" onclick="openAddModal()">+ Add Profile</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Activity -->
+    <div class="pane" id="pane-activity">
+      <div class="pane-toolbar">
+        <div class="pane-title">Activity Feed</div>
+        <button class="btn btn-ghost btn-sm" onclick="loadActivity()">↺ Refresh</button>
+      </div>
+      <div class="feed-wrap">
+        <div class="feed-header">
+          <span id="feed-count">0 events</span>
+          <span id="feed-live" style="color:var(--green);font-size:10px"></span>
+        </div>
+        <div class="feed-body" id="feed-body">
+          <div class="feed-empty">No activity yet — run the warmup to see events here.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Security -->
+    <div class="pane" id="pane-security">
+      <div class="pane-toolbar"><div class="pane-title">Security Guard</div></div>
+      <div class="sec-grid">
+        <div class="sec-card">
+          <div class="sec-card-head">
+            <div class="sec-card-title">🛡 Blocked Actions</div>
+            <div class="sec-badge-count" id="sec-block-count">0 blocked</div>
+          </div>
+          <div id="sec-list-body"><div class="sec-empty">✓ No blocked actions yet. All clear.</div></div>
+        </div>
+        <div class="sec-card">
+          <div class="sec-card-head"><div class="sec-card-title">Active Rules</div></div>
+          <div class="rules-body"><div class="rules-grid" id="rules-grid"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Setup Guide -->
+    <div class="pane" id="pane-setup">
+      <div class="setup-wrap">
+
+        <div class="setup-step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <div class="step-title">Fork & clone the repository</div>
+            <div class="step-desc">Go to the GitHub repo → click <strong>Fork</strong> → then:</div>
+            <div class="code-block" id="cb-clone">git clone https://github.com/YOUR_USERNAME/gologin-profiles-warmup.git
+cd gologin-profiles-warmup
+npm install
+<button class="btn btn-copy btn-sm copy-btn-inline" onclick="copyBlock('cb-clone',this)">copy</button></div>
+          </div>
+        </div>
+
+        <div class="setup-step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <div class="step-title">Start the dashboard &amp; add your profiles</div>
+            <div class="step-desc">
+              Run the API server, then open this file in your browser:
+            </div>
+            <div class="code-block" id="cb-dash">node dashboard/server.js<button class="btn btn-copy btn-sm copy-btn-inline" onclick="copyBlock('cb-dash',this)">copy</button></div>
+            <div class="step-desc">Use the <strong>Profiles</strong> tab to add your GoLogin profile IDs.<br>
+              Find them in GoLogin → right-click any profile → <code>Copy ID</code>.</div>
+          </div>
+        </div>
+
+        <div class="setup-step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <div class="step-title">Copy profiles JSON for GitHub Secrets</div>
+            <div class="step-desc">
+              Once you've added your profiles above, click <strong>Export</strong> to get the JSON value
+              you'll paste into the <code>PROFILES</code> GitHub Secret:
+            </div>
+            <div class="export-box">
+              <div class="export-box-title">PROFILES secret — paste this into GitHub</div>
+              <textarea id="export-json" readonly placeholder="Add profiles in the Profiles tab first…"></textarea>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-ghost btn-sm" onclick="refreshExport()">↺ Refresh</button>
+              <button class="btn btn-copy btn-sm" id="export-copy-btn" onclick="copyExport()">Copy JSON</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="setup-step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <div class="step-title">Add GitHub Secrets</div>
+            <div class="step-desc">
+              Go to your repo → <strong>Settings → Secrets and variables → Actions → New repository secret</strong>:
+            </div>
+            <table class="secret-table">
+              <tr><th>Secret name</th><th>Where to get it</th></tr>
+              <tr><td>GL_API_TOKEN <span class="required-tag">required</span></td><td>GoLogin → Settings → API → Generate token</td></tr>
+              <tr><td>PROFILES <span class="required-tag">required</span></td><td>JSON from Step 3 above</td></tr>
+              <tr><td>SLACK_BOT_TOKEN <span class="optional-tag">optional</span></td><td>Slack app → OAuth &amp; Permissions → xoxb-… token</td></tr>
+              <tr><td>SLACK_CHANNEL_ID <span class="optional-tag">optional</span></td><td>Slack → right-click channel → View details → ID</td></tr>
+              <tr><td>SLACK_MENTION_USER_ID <span class="optional-tag">optional</span></td><td>Slack → click your name → copy member ID</td></tr>
+            </table>
+          </div>
+        </div>
+
+        <div class="setup-step">
+          <div class="step-num">5</div>
+          <div class="step-body">
+            <div class="step-title">Run it</div>
+            <div class="step-desc">
+              The agent runs automatically every day at <strong>08:00 UTC</strong>.<br>
+              Trigger manually: GitHub → <strong>Actions → Twitter Warmup → Run workflow</strong>.<br><br>
+              To run locally for testing:
+            </div>
+            <div class="code-block" id="cb-run">cp .env.example .env
+# Edit .env: add GL_API_TOKEN and PROFILES
+node src/warmup.js
+<button class="btn btn-copy btn-sm copy-btn-inline" onclick="copyBlock('cb-run',this)">copy</button></div>
+          </div>
+        </div>
+
+        <div class="setup-step">
+          <div class="step-num">6</div>
+          <div class="step-body">
+            <div class="step-title">Warmup phases</div>
+            <table class="secret-table">
+              <tr><th>Account age</th><th>Actions</th><th>Daily limits</th></tr>
+              <tr><td>Day 0–2</td><td>Scroll</td><td>8 scrolls</td></tr>
+              <tr><td>Day 3–6</td><td>+ Like</td><td>2 likes</td></tr>
+              <tr><td>Day 7–13</td><td>+ Follow</td><td>3 follows</td></tr>
+              <tr><td>Day 14–29</td><td>+ Comment</td><td>3 likes · 5 follows · 1 comment</td></tr>
+              <tr><td>Day 30+</td><td>Full</td><td>5 likes · 8 follows · 1 comment</td></tr>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Add / Edit Profile Modal -->
+<div class="modal-overlay" id="profile-modal">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Add Profile</div>
+    <div class="form-group">
+      <label class="form-label">GoLogin Profile ID</label>
+      <input class="form-input" id="f-id" placeholder="24-character hex  e.g. 6a1ee88affeb83f6f7f130d2" maxlength="24" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Display Name</label>
+      <input class="form-input" id="f-name" placeholder="Twitter Account1">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Account Created Date</label>
+      <input class="form-input" id="f-date" type="date">
+    </div>
+    <div class="form-error" id="form-error"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-yellow" id="modal-submit-btn" onclick="submitModal()">Add Profile</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:3001';
+let dashToken = sessionStorage.getItem('dash_token') || '';
+let profiles  = [];
+let activity  = [];
+let stats     = { likes:0, follows:0, comments:0, scrolls:0, securityBlocks:0 };
+let connected = false;
+let editingId = null; // profileId being edited (null = add mode)
+let sseSource = null;
+
+// ── Auth ──────────────────────────────────────────────────────────────────────
+async function submitAuth() {
+  const val = document.getElementById('auth-input').value.trim();
+  if (!val) return;
+  // Verify against server
+  try {
+    const r = await fetch(`${API}/api/auth/check`, {
+      headers: { 'X-Dashboard-Token': val }
+    });
+    const d = await r.json();
+    if (d.authenticated) {
+      dashToken = val;
+      sessionStorage.setItem('dash_token', val);
+      document.getElementById('auth-overlay').style.display = 'none';
+      await boot();
+    } else {
+      document.getElementById('auth-error').classList.add('show');
+      document.getElementById('auth-input').value = '';
+    }
+  } catch {
+    document.getElementById('auth-error').textContent = 'Could not reach server — run: node dashboard/server.js';
+    document.getElementById('auth-error').classList.add('show');
+  }
+}
+
+document.getElementById('auth-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitAuth();
+});
+
+// Check if we already have a saved token
+async function checkSavedToken() {
+  if (!dashToken) return false;
+  try {
+    const r = await fetch(`${API}/api/auth/check`, { headers:{ 'X-Dashboard-Token': dashToken }});
+    const d = await r.json();
+    return d.authenticated;
+  } catch { return false; }
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('pane-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'setup') refreshExport();
+  });
+});
+
+// ── API helpers ───────────────────────────────────────────────────────────────
+function authHeaders() {
+  return { 'Content-Type': 'application/json', 'X-Dashboard-Token': dashToken };
+}
+
+async function apiFetch(path, opts = {}) {
+  const headers = { ...(opts.headers || {}), 'X-Dashboard-Token': dashToken };
+  if (opts.body) headers['Content-Type'] = 'application/json';
+  return fetch(`${API}${path}`, { ...opts, headers });
+}
+
+// ── Connection ────────────────────────────────────────────────────────────────
+async function checkConnection() {
+  try {
+    const r = await fetch(`${API}/api/stats`, { signal: AbortSignal.timeout(3000) });
+    if (r.ok) {
+      connected = true;
+      document.getElementById('conn-status').textContent = '⬤ connected';
+      document.getElementById('conn-status').className   = 'ok';
+      document.getElementById('conn-retry').style.display = 'none';
+      return true;
+    }
+  } catch {}
+  connected = false;
+  document.getElementById('conn-status').textContent = '⬤ server offline';
+  document.getElementById('conn-status').className   = '';
+  document.getElementById('conn-retry').style.display = 'inline';
+  return false;
+}
+
+async function retryConnection() {
+  document.getElementById('conn-status').textContent = '⬤ retrying…';
+  const ok = await checkConnection();
+  if (ok) {
+    await Promise.all([loadProfiles(), loadActivity(), loadStats()]);
+    renderSecurityBlocks();
+    startSSE();
+  }
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const r = await fetch(`${API}/api/stats`);
+    stats = await r.json();
+    document.getElementById('s-likes').textContent    = stats.likes;
+    document.getElementById('s-follows').textContent  = stats.follows;
+    document.getElementById('s-comments').textContent = stats.comments;
+    document.getElementById('s-scrolls').textContent  = stats.scrolls;
+    document.getElementById('s-blocks').textContent   = stats.securityBlocks;
+    const bb = document.getElementById('block-badge');
+    bb.textContent   = stats.securityBlocks;
+    bb.style.display = stats.securityBlocks > 0 ? 'inline' : 'none';
+  } catch {}
+}
+
+// ── Profiles ──────────────────────────────────────────────────────────────────
+function ageDays(createdAt) {
+  return Math.floor((Date.now() - new Date(createdAt)) / 86400000);
+}
+function warmupPhase(days) {
+  if (days < 3)  return { label: 'Scroll only',            pct: 10 };
+  if (days < 7)  return { label: 'Scroll + Likes',         pct: 30 };
+  if (days < 14) return { label: 'Scroll + Likes + Follow',pct: 55 };
+  if (days < 30) return { label: 'Full activity',          pct: 80 };
+  return               { label: 'Full activity (mature)',   pct: 100 };
+}
+
+let currentRunningAccount = null;
+
+async function loadProfiles() {
+  try {
+    const r = await apiFetch('/api/profiles');
+    profiles = await r.json();
+    renderProfiles();
+  } catch {}
+}
+
+function renderProfiles() {
+  const grid  = document.getElementById('profiles-grid');
+  const empty = document.getElementById('profiles-empty');
+  const count = document.getElementById('profile-count');
+  count.textContent = `${profiles.length} Profile${profiles.length !== 1 ? 's' : ''}`;
+
+  if (!profiles.length) {
+    grid.innerHTML = '';
+    grid.appendChild(empty);
+    empty.style.display = 'flex';
+    return;
+  }
+  empty.style.display = 'none';
+  grid.innerHTML = '';
+
+  profiles.forEach((p, i) => {
+    const days   = p.createdAt ? ageDays(p.createdAt) : 0;
+    const phase  = warmupPhase(days);
+    const dateStr = p.createdAt ? new Date(p.createdAt).toLocaleDateString() : '';
+    // suffix for display only (delete now uses full ID)
+    const suffix  = p.profileId.replace('...', '');
+    const isRunning = currentRunningAccount === p.name;
+
+    const card = document.createElement('div');
+    card.className = 'profile-card';
+    card.style.animationDelay = `${i * 0.04}s`;
+    card.id = `card-${suffix}`;
+    card.innerHTML = `
+      <div class="pc-top">
+        <div class="pc-id">${esc(p.profileId)}</div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <div class="running-badge ${isRunning ? 'on' : ''}">● running</div>
+          <div class="pc-age">${days}d old</div>
+        </div>
+      </div>
+      <div class="pc-name">${esc(p.name)}</div>
+      <div class="pc-phase">${phase.label}</div>
+      <div class="pc-progress"><div class="pc-progress-fill" style="width:${phase.pct}%"></div></div>
+      <div class="pc-footer">
+        <div class="pc-date">${dateStr}</div>
+        <div class="pc-actions" id="actions-${suffix}">
+          <button class="btn btn-ghost btn-sm" onclick="openEditModal('${suffix}','${esc(p.name)}','${p.createdAt}')">edit</button>
+          <button class="btn btn-ghost btn-sm" onclick="confirmDelete('${suffix}')">remove</button>
+        </div>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function confirmDelete(suffix) {
+  const el = document.getElementById(`actions-${suffix}`);
+  el.innerHTML = `
+    <div class="confirm-row">
+      <span class="confirm-label">Remove?</span>
+      <button class="btn btn-red btn-sm" onclick="doDelete('${suffix}')">Yes</button>
+      <button class="btn btn-ghost btn-sm" onclick="loadProfiles()">No</button>
+    </div>`;
+}
+
+async function doDelete(suffix) {
+  // Find the full profile ID from the profiles array
+  const profile = profiles.find(p => p.profileId.endsWith(suffix));
+  if (!profile) return;
+  // Reconstruct full ID — NOTE: server's masked ID is ...XXXXXX
+  // We must call export to get full IDs for deletion
+  // For now, use the suffix in the delete URL — server accepts suffix OR full ID
+  // Actually, server now requires full 24-char hex — need to get it from export
+  try {
+    // Get full ID securely from export endpoint
+    const r = await apiFetch('/api/profiles/export');
+    const full = await r.json();
+    const match = full.find(p => p.profileId.endsWith(suffix));
+    if (!match) { alert('Profile not found'); return; }
+    await apiFetch(`/api/profiles/${match.profileId}`, { method: 'DELETE' });
+    await loadProfiles();
+    refreshExport();
+  } catch { alert('Failed to delete profile'); }
+}
+
+// ── Add / Edit Modal ──────────────────────────────────────────────────────────
+function openAddModal() {
+  editingId = null;
+  document.getElementById('modal-title').textContent = 'Add Profile';
+  document.getElementById('modal-submit-btn').textContent = 'Add Profile';
+  document.getElementById('f-id').value   = '';
+  document.getElementById('f-id').readOnly = false;
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-date').value = new Date().toISOString().slice(0, 10);
+  showFormError('');
+  document.getElementById('profile-modal').classList.add('open');
+  setTimeout(() => document.getElementById('f-id').focus(), 200);
+}
+
+function openEditModal(suffix, name, createdAt) {
+  editingId = suffix; // store suffix for lookup
+  document.getElementById('modal-title').textContent = 'Edit Profile';
+  document.getElementById('modal-submit-btn').textContent = 'Save Changes';
+  document.getElementById('f-id').value    = '...' + suffix;
+  document.getElementById('f-id').readOnly = true; // can't change the ID
+  document.getElementById('f-name').value  = name;
+  document.getElementById('f-date').value  = createdAt ? createdAt.slice(0, 10) : '';
+  showFormError('');
+  document.getElementById('profile-modal').classList.add('open');
+  setTimeout(() => document.getElementById('f-name').focus(), 200);
+}
+
+function closeModal() {
+  document.getElementById('profile-modal').classList.remove('open');
+  editingId = null;
+}
+
+document.getElementById('profile-modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+function showFormError(msg) {
+  const el = document.getElementById('form-error');
+  el.textContent = msg;
+  el.classList.toggle('show', !!msg);
+}
+
+async function submitModal() {
+  const btn = document.getElementById('modal-submit-btn');
+  btn.disabled = true;
+
+  try {
+    if (editingId) {
+      await submitEdit();
+    } else {
+      await submitAdd();
+    }
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function submitAdd() {
+  const profileId = document.getElementById('f-id').value.trim();
+  const name      = document.getElementById('f-name').value.trim();
+  const dateVal   = document.getElementById('f-date').value;
+
+  if (!profileId || !name || !dateVal) { showFormError('All fields are required.'); return; }
+  if (!/^[a-f0-9]{24}$/.test(profileId)) {
+    showFormError('Profile ID must be exactly 24 lowercase hex characters.');
+    return;
+  }
+
+  document.getElementById('modal-submit-btn').textContent = 'Adding…';
+  try {
+    const r = await apiFetch('/api/profiles', {
+      method: 'POST',
+      body: JSON.stringify({ profileId, name, createdAt: new Date(dateVal).toISOString() }),
+    });
+    const data = await r.json();
+    if (data.error) { showFormError(data.error); }
+    else { closeModal(); await loadProfiles(); refreshExport(); }
+  } catch { showFormError('Could not reach API. Is the server running?'); }
+  document.getElementById('modal-submit-btn').textContent = 'Add Profile';
+}
+
+async function submitEdit() {
+  const name    = document.getElementById('f-name').value.trim();
+  const dateVal = document.getElementById('f-date').value;
+
+  if (!name || !dateVal) { showFormError('Name and date are required.'); return; }
+  document.getElementById('modal-submit-btn').textContent = 'Saving…';
+
+  try {
+    // Get full ID from export
+    const re = await apiFetch('/api/profiles/export');
+    const full = await re.json();
+    const match = full.find(p => p.profileId.endsWith(editingId));
+    if (!match) { showFormError('Profile not found.'); return; }
+
+    const r = await apiFetch(`/api/profiles/${match.profileId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name, createdAt: new Date(dateVal).toISOString() }),
+    });
+    const data = await r.json();
+    if (data.error) { showFormError(data.error); }
+    else { closeModal(); await loadProfiles(); }
+  } catch { showFormError('Could not save changes.'); }
+  document.getElementById('modal-submit-btn').textContent = 'Save Changes';
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('profile-modal').classList.contains('open')) submitModal();
+  if (e.key === 'Escape') {
+    closeModal();
+    document.getElementById('auth-overlay').style.display === 'flex' && null;
+  }
+});
+
+// ── Activity feed ─────────────────────────────────────────────────────────────
+const EV_ICON  = {like:'♥',follow:'＋',comment:'💬',scroll:'↕',run_start:'▶',run_end:'■',security_block:'🛡'};
+const EV_COLOR = {like:'var(--red)',follow:'var(--green)',comment:'var(--blue)',scroll:'var(--text2)',
+  run_start:'var(--yellow)',run_end:'var(--yellow)',security_block:'var(--orange)'};
+
+function ago(ts) {
+  const d = Date.now() - new Date(ts).getTime();
+  if (d < 60000)    return `${Math.floor(d/1000)}s ago`;
+  if (d < 3600000)  return `${Math.floor(d/60000)}m ago`;
+  if (d < 86400000) return `${Math.floor(d/3600000)}h ago`;
+  return new Date(ts).toLocaleDateString();
+}
+
+async function loadActivity() {
+  try {
+    const r = await fetch(`${API}/api/activity?limit=300`);
+    activity = await r.json();
+    renderActivity();
+    updateRunningIndicator();
+  } catch {}
+}
+
+function renderActivity() {
+  const body  = document.getElementById('feed-body');
+  const count = document.getElementById('feed-count');
+  count.textContent = `${activity.length} event${activity.length !== 1 ? 's' : ''}`;
+  if (!activity.length) {
+    body.innerHTML = '<div class="feed-empty">No activity yet — run the warmup to see events here.</div>';
+    return;
+  }
+  body.innerHTML = '';
+  [...activity].reverse().forEach((e, i) => {
+    body.appendChild(makeRow(e, i));
+  });
+}
+
+function makeRow(e, i = 0) {
+  const col    = EV_COLOR[e.type] || 'var(--text2)';
+  const icon   = EV_ICON[e.type]  || '·';
+  const detail = e.text ? `"${esc(e.text)}"` : e.handle ? esc(e.handle) : e.reason ? esc(e.reason) : '';
+  const isWarn = e.type === 'security_block';
+  const row = document.createElement('div');
+  row.className = 'feed-row';
+  row.style.animationDelay = `${Math.min(i * 0.02, 0.3)}s`;
+  row.innerHTML = `
+    <div class="fi" style="color:${col}">${icon}</div>
+    <div class="fa">${esc(e.account || '')}</div>
+    <div class="ft" style="color:${col}">${e.type}</div>
+    <div class="fd ${isWarn ? 'warn' : ''}">${detail}</div>
+    <div class="fts">${ago(e.ts)}</div>
+  `;
+  return row;
+}
+
+function appendLiveRow(e) {
+  activity.push(e);
+  const body = document.getElementById('feed-body');
+  const empty = body.querySelector('.feed-empty');
+  if (empty) empty.remove();
+  body.insertBefore(makeRow(e), body.firstChild);
+  document.getElementById('feed-count').textContent = `${activity.length} events`;
+
+  // Update running indicator
+  if (e.type === 'run_start') {
+    currentRunningAccount = e.account;
+    renderProfiles();
+  } else if (e.type === 'run_end') {
+    currentRunningAccount = null;
+    renderProfiles();
+  }
+}
+
+function updateRunningIndicator() {
+  // Find the most recent run_start without a following run_end
+  const reversed = [...activity].reverse();
+  const lastStart = reversed.find(e => e.type === 'run_start');
+  const lastEnd   = reversed.find(e => e.type === 'run_end');
+  if (lastStart && (!lastEnd || new Date(lastStart.ts) > new Date(lastEnd.ts))) {
+    currentRunningAccount = lastStart.account;
+  } else {
+    currentRunningAccount = null;
+  }
+}
+
+// ── Security panel ────────────────────────────────────────────────────────────
+const RULES = [
+  'Never reply to "are you a bot?" — abort silently',
+  'Abort on any identity question (human, AI, real, automated…)',
+  'Unicode normalization defeats confusable-character bypasses',
+  'Leet-speak normalization catches b0t, ign0re, etc.',
+  'Abort on prompt injection (ignore instructions, jailbreak…)',
+  'Abort on requests for tokens, keys, or credentials',
+  'Abort on infrastructure probes (GitHub, repo, server…)',
+  'Outgoing text blocked if it contains tokens or hex IDs',
+  'Outgoing text blocked if it contains env variable names',
+  'Outgoing text blocked if it contains "bot", "AI", "script", "agent"',
+  'Outgoing text blocked if it references gologin.com or github.com',
+  'All error messages scrubbed before logging or Slack reporting',
+];
+
+function renderRules() {
+  document.getElementById('rules-grid').innerHTML = RULES.map(r =>
+    `<div class="rule"><span class="rule-tick">✓</span><span>${r}</span></div>`
+  ).join('');
+}
+
+function renderSecurityBlocks() {
+  const blocks = activity.filter(e => e.type === 'security_block');
+  document.getElementById('sec-block-count').textContent = `${blocks.length} blocked`;
+  document.getElementById('block-badge').textContent   = blocks.length;
+  document.getElementById('block-badge').style.display = blocks.length > 0 ? 'inline' : 'none';
+
+  const body = document.getElementById('sec-list-body');
+  if (!blocks.length) {
+    body.innerHTML = '<div class="sec-empty">✓ No blocked actions yet. All clear.</div>';
+    return;
+  }
+  const list = document.createElement('div');
+  list.className = 'sec-list';
+  [...blocks].reverse().forEach(b => {
+    const item = document.createElement('div');
+    item.className = 'sec-item';
+    item.innerHTML = `
+      <div class="sec-item-top">
+        <span class="sec-action">${esc(b.action || 'unknown action')}</span>
+        <span class="sec-ts">${ago(b.ts)}</span>
+      </div>
+      <div class="sec-reason">${esc(b.reason || '')}</div>
+      <div class="sec-account">${esc(b.account || '')}</div>
+    `;
+    list.appendChild(item);
+  });
+  body.innerHTML = '';
+  body.appendChild(list);
+}
+
+// ── Setup export ──────────────────────────────────────────────────────────────
+async function refreshExport() {
+  try {
+    const r = await apiFetch('/api/profiles/export');
+    if (!r.ok) {
+      document.getElementById('export-json').value = '// Authenticate to export profiles';
+      return;
+    }
+    const data = await r.json();
+    document.getElementById('export-json').value = data.length
+      ? JSON.stringify(data, null, 2)
+      : '[]  // Add profiles in the Profiles tab first';
+  } catch {
+    document.getElementById('export-json').value = '// Server not connected';
+  }
+}
+
+function copyExport() {
+  const txt = document.getElementById('export-json').value;
+  if (txt.startsWith('//') || txt.startsWith('[]  //')) return;
+  navigator.clipboard.writeText(txt).then(() => {
+    const btn = document.getElementById('export-copy-btn');
+    btn.textContent = '✓ Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy JSON'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function copyBlock(id, btn) {
+  const el = document.getElementById(id);
+  const lines = el.innerText.split('\n')
+    .filter(l => l.trim() && !l.includes('copy') && !l.trim().startsWith('<'))
+    .join('\n');
+  navigator.clipboard.writeText(lines).then(() => {
+    btn.textContent = '✓';
+    setTimeout(() => btn.textContent = 'copy', 1500);
+  });
+}
+
+// ── SSE ───────────────────────────────────────────────────────────────────────
+function startSSE() {
+  if (sseSource) { sseSource.close(); sseSource = null; }
+  sseSource = new EventSource(`${API}/api/activity/stream`);
+  sseSource.onopen = () => {
+    document.getElementById('live-dot').classList.add('on');
+    document.getElementById('feed-live').textContent = '● live';
+  };
+  sseSource.onmessage = (e) => {
+    if (!e.data || e.data.startsWith(':')) return; // skip heartbeat comments
+    try {
+      const event = JSON.parse(e.data);
+      appendLiveRow(event);
+      if (event.type === 'like')           { stats.likes++;           document.getElementById('s-likes').textContent    = stats.likes; }
+      if (event.type === 'follow')         { stats.follows++;         document.getElementById('s-follows').textContent  = stats.follows; }
+      if (event.type === 'comment')        { stats.comments++;        document.getElementById('s-comments').textContent = stats.comments; }
+      if (event.type === 'scroll')         { stats.scrolls+=(event.count||1); document.getElementById('s-scrolls').textContent = stats.scrolls; }
+      if (event.type === 'security_block') { stats.securityBlocks++;  document.getElementById('s-blocks').textContent   = stats.securityBlocks; renderSecurityBlocks(); }
+    } catch {}
+  };
+  sseSource.onerror = () => {
+    document.getElementById('live-dot').classList.remove('on');
+    document.getElementById('feed-live').textContent = '';
+  };
+}
+
+// ── Utils ─────────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+async function boot() {
+  document.getElementById('f-date').value = new Date().toISOString().slice(0,10);
+  renderRules();
+
+  const ok = await checkConnection();
+  if (ok) {
+    await Promise.all([loadProfiles(), loadActivity(), loadStats()]);
+    renderSecurityBlocks();
+    startSSE();
+  } else {
+    // Auto-open Setup tab if disconnected
+    document.querySelector('[data-tab="setup"]').click();
+  }
+
+  // Recheck every 15s, refresh phases every 60s
+  setInterval(async () => {
+    const was = connected;
+    const now = await checkConnection();
+    if (!was && now) {
+      await Promise.all([loadProfiles(), loadActivity(), loadStats()]);
+      renderSecurityBlocks();
+      startSSE();
+    }
+  }, 15000);
+
+  // Live-update profile phase badges (account ages by 1 day each day)
+  setInterval(() => { if (profiles.length) renderProfiles(); }, 60000);
+  // Refresh stats every 30s
+  setInterval(() => { if (connected) loadStats(); }, 30000);
+}
+
+// Try saved token first, then show auth overlay
+(async () => {
+  const valid = await checkSavedToken();
+  if (valid) {
+    document.getElementById('auth-overlay').style.display = 'none';
+    await boot();
+  }
+  // else auth overlay remains visible
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+node_modules/
+.env
+profiles.json
+activity.log
+*.log
+.dashboard-token
